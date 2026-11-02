@@ -4,7 +4,7 @@ import {buildBackupReport,downloadBackup} from './backup';
 export function backupFile(state:any,revision:number){return JSON.stringify({format:'hakim-ledger-backup',version:1,createdAt:new Date().toISOString(),revision,state},null,2)}
 export default function BackupSettings({busy,save,onError}:any){
  const [file,F]=useState<any>(null),[confirmation,C]=useState(''),[working,W]=useState(false);
- const labels:any={customers:'عملاء',employees:'موظفون',products:'منتجات',entries:'حركات وفواتير',orders:'أوردرات',closes:'تقفيل أيام',audit:'سجل مراجعة'};
+ const labels:any={customers:'عملاء',employees:'موظفون',products:'منتجات',categories:'أصناف',entries:'حركات وفواتير',orders:'أوردرات',closes:'تقفيل أيام',audit:'سجل مراجعة'};
  async function restore(){if(!file||working||busy)return;W(true);onError('');try{
  const r=await fetch('/api/ledger',{cache:'no-store'}),fresh=await r.json();if(!r.ok)throw Error(fresh.error);if(fresh.role!=='admin')throw Error('للمسؤول فقط');
  downloadBackup(backupFile(fresh.state,fresh.revision),'application/json',`Hakim-before-restore-${Date.now()}.json`);
