@@ -1,0 +1,13 @@
+import {build} from 'esbuild';
+import assert from 'node:assert/strict';
+const result=await build({entryPoints:['src/order-categories.ts'],bundle:true,write:false,platform:'node',format:'esm'});
+const {orderCategoryItems:f}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text).toString('base64'));
+const p=[{id:'1',name:'لوحة',categoryIds:['print','laser']},{name:'كارت',categoryIds:['print']}],c=[{id:'print'},{id:'laser'}],i=[{name:'لوحة'},{name:'كارت'},{name:'خاص'}];
+assert.deepEqual(f(i,p,c,'laser'),[i[0]]);
+assert.deepEqual(f(i,p,c,'print'),i.slice(0,2));
+assert.deepEqual(f(i,p,c,'unassigned'),[i[2]]);
+assert.deepEqual(f(i,p,c),i);
+assert.deepEqual(f([],p,c,'laser'),[]);
+assert.equal(f([{name:'قديم',productId:'1'}],p,c,'laser').length,1);
+assert.equal(f(i,p,[],'unassigned').length,3);
+console.log('Order category filtering passed');
