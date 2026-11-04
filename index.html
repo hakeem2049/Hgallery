@@ -151,4 +151,37 @@ async function openGuide(){let old=layer();if(old){old.remove();return}const hos
 function mount(){let nav=document.querySelector('aside nav, nav');if(!nav||document.getElementById('hg-guide-entry'))return;let b=button('📚 دليل العمل',openGuide);b.id='hg-guide-entry';nav.append(b)}
 document.addEventListener('DOMContentLoaded',()=>{mount();setInterval(mount,2500)});
 })();
+</script>
+<style>
+#hg-variants-launch{position:fixed;bottom:18px;left:18px;z-index:90;background:#0b7560;color:white;padding:12px 18px;border-radius:12px;border:0;box-shadow:0 4px 16px #0003;font:700 13px Tahoma;cursor:pointer}
+#hg-variants-layer{position:fixed;inset:0;z-index:10005;overflow:auto;background:#f5f7f6;direction:rtl;font:14px Tahoma,Arial;color:#213f34}
+#hg-variants-layer *{box-sizing:border-box}
+.hv-wrap{max-width:1150px;margin:25px auto;padding:15px}.hv-card{background:white;border:1px solid #e1e9e5;border-radius:14px;padding:22px;margin-bottom:15px}
+.hv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.hv-product{background:#fff;border:1px solid #e1e9e5;border-radius:11px;padding:16px;text-align:right}
+.hv-btn{background:#0c7962;color:#fff;border:0;border-radius:8px;padding:10px 13px;cursor:pointer;font:inherit;margin:3px}.hv-btn.alt{background:#eaf4ef;color:#12694f}
+.hv-input{padding:10px;border:1px solid #d7e2db;border-radius:8px;font:inherit;width:100%;margin:4px 0}
+.hv-row{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:center;margin:9px 0}
+.hv-muted{color:#718a7e;font-size:12px;line-height:1.9}
+@media(max-width:650px){.hv-row{grid-template-columns:1fr 1fr}.hv-row input:first-child{grid-column:span 2}}
+</style>
+<script>
+(function(){
+let state=null,revision=null,role='',category='all',search='',selected=null,rows=[];
+const E=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x};
+const B=(text,fn,cls='hv-btn')=>{let x=E('button',text,cls);x.onclick=fn;return x};
+const host=()=>document.getElementById('hg-variants-layer');
+async function get(){const r=await fetch('/api/ledger',{cache:'no-store'}),d=await r.json();if(!r.ok)throw Error(d.error||'تعذر تحميل المنتجات');state=d.state;revision=d.revision;role=d.role}
+async function save(p){let r=await fetch('/api/ledger',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'productVariants',revision,data:p})}),d=await r.json();if(!r.ok)throw Error(d.error||'تعذر حفظ الخيارات');await get()}
+function close(){host()?.remove()}
+function render(){let h=host();if(!h)return;h.replaceChildren();let w=E('div',undefined,'hv-wrap'),top=E('div',undefined,'hv-card');top.append(E('h2','📦 المنتجات والمقاسات والأنواع'),B('العودة للموقع',close,'hv-btn alt'));top.append(E('p','كل صنف يحتوي منتجات، وكل منتج يمكن أن يحتوي مقاسات أو ألوان أو أنواع بأسعار جملة وقطاعي مختلفة. المنتجات القديمة تظل موجودة.','hv-muted'));w.append(top);
+let cats=E('select',undefined,'hv-input');let opt=E('option','كل الأصناف');opt.value='all';cats.append(opt);(state.categories||[]).forEach(c=>{let o=E('option',c.name);o.value=c.id;cats.append(o)});cats.value=category;cats.onchange=()=>{category=cats.value;render()};let q=E('input',undefined,'hv-input');q.placeholder='ابحث عن المنتج أو المقاس أو اللون';q.value=search;q.oninput=()=>{search=q.value;render()};let filter=E('div',undefined,'hv-card');filter.append(cats,q);w.append(filter);
+let products=(state.products||[]).filter(p=>(category==='all'||p.categoryIds?.includes(category))&&[p.name,...(p.variants||[]).map(v=>v.name)].join(' ').toLowerCase().includes(search.toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name,'ar'));let grid=E('div',undefined,'hv-grid');products.forEach(p=>{let c=E('div',undefined,'hv-product');c.append(E('h3',p.name));c.append(E('p',(p.categoryIds||[]).map(id=>state.categories?.find(x=>x.id===id)?.name).filter(Boolean).join('، ')||'غير مصنف','hv-muted'));let variants=p.variants||[];if(variants.length){variants.forEach(v=>{let row=E('p',v.name+' — قطاعي '+v.retail+' ج.م / جملة '+v.wholesale+' ج.م','hv-muted');c.append(row)})}else c.append(E('p','سعر أساسي: قطاعي '+p.retail+' / جملة '+p.wholesale+' ج.م','hv-muted'));c.append(B('إدارة المقاسات والأنواع',()=>{selected=p.id;render()},'hv-btn alt'));grid.append(c)});w.append(grid);
+if(selected){let p=state.products.find(x=>x.id===selected);if(p){let panel=E('div',undefined,'hv-card');panel.style.marginTop='20px';panel.append(E('h2','خيارات المنتج: '+p.name));panel.append(E('p','اكتب كل مقاس أو لون أو نوع في سطر مستقل، وحدد سعر الجملة والقطاعي. مثال: 20×30 أو أسود أو جلد طبيعي.','hv-muted'));rows=(p.variants||[]).map(v=>({...v}));let container=E('div');const draw=()=>{container.replaceChildren();rows.forEach((v,i)=>{let row=E('div',undefined,'hv-row');const input=(value,placeholder,change)=>{let x=E('input',undefined,'hv-input');x.value=value;x.placeholder=placeholder;x.oninput=()=>change(x.value);return x};row.append(input(v.name,'المقاس / اللون / النوع',x=>v.name=x),input(v.retail,'سعر القطاعي',x=>v.retail=x),input(v.wholesale,'سعر الجملة',x=>v.wholesale=x),B('حذف',()=>{rows.splice(i,1);draw()},'hv-btn alt'));container.append(row)})};draw();panel.append(container,B('＋ إضافة مقاس أو نوع',()=>{rows.push({name:'',retail:p.retail||0,wholesale:p.wholesale||0});draw()},'hv-btn alt'),B('حفظ جميع الخيارات',async()=>{try{if(role!=='admin')throw Error('تعديل الأسعار للمسؤول فقط');if(rows.some(v=>!v.name.trim()||v.retail===''||v.wholesale===''))throw Error('أكمل بيانات كل خيار');await save({id:p.id,variants:rows.map(v=>({id:v.id,name:v.name,retail:Number(v.retail),wholesale:Number(v.wholesale)}))});alert('تم حفظ المقاسات والأسعار');render()}catch(e){alert(e.message)}}),B('إغلاق',()=>{selected=null;render()},'hv-btn alt'));w.append(panel);panel.scrollIntoView({block:'nearest'})}}
+h.append(w)}
+async function open(){if(host())return;let h=E('div');h.id='hg-variants-layer';document.body.append(h);h.append(E('p','جاري التحميل...'));try{await get();render()}catch(e){h.replaceChildren(E('p',e.message),B('إغلاق',close))}}
+function mount(){let nav=document.querySelector('aside nav, nav');if(!nav||document.getElementById('hg-variants-nav'))return;let b=B('📦 مقاسات وأنواع المنتجات',open,'hv-btn alt');b.id='hg-variants-nav';nav.append(b)}
+document.addEventListener('DOMContentLoaded',()=>{mount();setInterval(mount,2500)});
+window.hakimOpenVariants=open;
+})();
 </script></body></html>
