@@ -26,7 +26,7 @@ export function applyCatalog(s:any,action:string,p:any,stamp:any,admin:boolean){
  }
  if(action==='catalogAssign'){
   const ids=categoryIds(p.categoryIds,s.categories);
-  if(!Array.isArray(p.productIds)||!p.productIds.length||p.productIds.length>1000||p.productIds.some((id:any)=>typeof id!=='string'||!s.products.some((x:any)=>x.id===id)))throw Error('اختار منتجات موجودة، بحد أقصى ١٠٠٠ منتج');
+  if(!Array.isArray(p.productIds)||!p.productIds.length||p.productIds.some((id:any)=>typeof id!=='string'||!s.products.some((x:any)=>x.id===id)))throw Error('اختار منتجات موجودة');
   if(!['add','replace'].includes(p.mode))throw Error('اختار طريقة توزيع الأصناف');
   if(p.mode==='add'&&!ids.length)throw Error('اختار صنفًا واحدًا على الأقل');
   const products=s.products.filter((x:any)=>p.productIds.includes(x.id));const before=structuredClone(products);

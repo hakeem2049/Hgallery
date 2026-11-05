@@ -1,0 +1,20 @@
+import {build} from 'esbuild';
+import {readFile,writeFile} from 'node:fs/promises';
+const file=new URL('../index.html',import.meta.url);
+let html=await readFile(file,'utf8');
+if(html.includes('var HakimBulk='))throw Error('Bulk controls already installed');
+const result=await build({entryPoints:[new URL('./src/product-bulk.tsx',import.meta.url).pathname],bundle:true,write:false,format:'iife',globalName:'HakimBulk',target:'chrome110',jsx:'transform',minify:true,plugins:[{name:'shared-react',setup(b){b.onResolve({filter:/^react$/},()=>({path:'react',namespace:'shared'}));b.onLoad({filter:/.*/,namespace:'shared'},()=>({contents:'module.exports=me;',loader:'js'}))}}]});
+const replace=(from,to)=>{if(!html.includes(from))throw Error('Missing anchor: '+from.slice(0,100));html=html.replace(from,to)};
+replace('function yr({state:e,admin:a,busy:t,save:l}){',result.outputFiles[0].text+'function yr({state:e,admin:a,busy:t,save:l}){let [bulkVisibility,setBulkVisibility]=(0,me.useState)("all");');
+replace('_L(u,o,d,f,A,L==="wholesale"?"wholesale":"retail"),[u,o,d,f,A,L]','_L(u,o,d,f,A,L==="wholesale"?"wholesale":"retail").filter(p=>bulkVisibility==="all"||(bulkVisibility==="hidden"?p.hidden===true:p.hidden!==true)),[u,o,d,f,A,L,bulkVisibility]');
+const start=html.indexOf('a&&le.length>0&&'),end=html.indexOf(',le.length>0?r===',start);
+if(start<0||end<0)throw Error('Bulk section not found');
+html=html.slice(0,start)+'a&&(0,x.jsx)(HakimBulk.default,{products:u,rows:le,selected:v,onSelect:B,save:l,disabled:te,onAssign:()=>{Te([]),ee("replace"),Ne(""),h("assign")},visibility:bulkVisibility,onVisibility:setBulkVisibility})'+html.slice(end);
+replace('className:"catalog-tags",children:b.categoryIds?.length?', 'className:"catalog-tags",children:[b.hidden?(0,x.jsx)("span",{children:"مخفي"}):null,b.offer?(0,x.jsx)("span",{children:"عرض "+b.offer.value+(b.offer.kind==="percent"?"%":" ج.م")}):null,b.categoryIds?.length?');
+replace('})}),X=b=>','})]}),X=b=>');
+// Only the sale/booking datalists and lookups in the bundled app; management remains complete.
+let scriptEnd=html.indexOf('</script>');
+html=html.slice(0,scriptEnd).replace(/(\w+)\.products\.(find|filter)\((\w+)=>/g,(_,s,method,p)=>`${s}.products.${method}(${p}=>!${p}.hidden&&`)+html.slice(scriptEnd);
+replace('let list=products.filter(p=>(p.name||\'\')','let list=products.filter(p=>!p.hidden&&(p.name||\'\')');
+await writeFile(file,html);
+console.log('Installed bulk product controls; retained existing variant, checkout and guide changes.');

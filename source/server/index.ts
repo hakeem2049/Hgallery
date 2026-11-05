@@ -24,6 +24,36 @@ export async function handle(req:Request){if(req.method==='OPTIONS')return new R
  const path=new URL(req.url).pathname.split('/').pop();if(path==='health'){await db('hakim_ledger?id=eq.1&select=id');return response({ok:true})}
  if(!['GET','POST'].includes(req.method))fail('طلب غير مسموح',405);const actor=await session(req);
  if(path==='auth'&&req.method==='GET'){const staff=await db('hakim_staff?select=id&limit=1');return response({needsSetup:!staff.length,canSetup:true,actor,users:actor?.role==='admin'?(await db('hakim_staff?select=id,username,name,role,active,is_owner,created_at&order=created_at')).map((u:any)=>({...u,isOwner:u.is_owner})):[],audit:actor?.role==='admin'?await db('hakim_auth_audit?order=at.desc&limit=50'):[]})}
+
+ if(path==='guide'&&req.method==='GET'){
+  if(!actor)fail('سجل الدخول',401);
+  const rows=await db('hakim_guide?select=id,parent_id,title,kind,body,image_data,position,updated_at,updated_by&order=position.asc');
+  return response({items:rows,canEdit:actor.role==='admin'});
+ }
+ if(path==='guide'&&req.method==='POST'){
+  if(!actor)fail('سجل الدخول',401);
+  if(actor.role!=='admin')fail('للمسؤول فقط',403);
+  const b=await req.json();const title=String(b.title||'').trim(),body=String(b.body||'');
+  if(b.action==='delete'){
+   if(!/^[0-9a-f-]{36}$/i.test(String(b.id)))fail('معرف غير صحيح');
+   await db('hakim_guide?id=eq.'+b.id,'DELETE');await audit(actor.name,'حذف بند دليل العمل',b.id);return response({ok:true});
+  }
+  if(!title||title.length>160||body.length>100000)fail('راجع عنوان ومحتوى البند');
+  if(!['section','article','prompt','rule'].includes(b.kind))fail('نوع غير صحيح');
+  const image=b.image_data==null?null:String(b.image_data);
+  if(image&&(image.length>160000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)))fail('الصورة كبيرة أو غير مدعومة');
+  const row={title,body,kind:b.kind,parent_id:b.parent_id||null,position:Math.max(0,Math.min(100000,Number(b.position)||0)),image_data:image,updated_at:new Date().toISOString(),updated_by:actor.name};
+  if(row.parent_id&&!/^[0-9a-f-]{36}$/i.test(row.parent_id))fail('قسم غير صحيح');
+  if(b.action==='create'){await db('hakim_guide','POST',row);}
+  else if(b.action==='update'){
+   if(!/^[0-9a-f-]{36}$/i.test(String(b.id)))fail('معرف غير صحيح');
+   if(row.parent_id===b.id)fail('لا يمكن وضع القسم داخل نفسه');
+   await db('hakim_guide?id=eq.'+b.id,'PATCH',row);
+  }else fail('إجراء غير صحيح');
+  await audit(actor.name,b.action==='create'?'إضافة بند دليل العمل':'تعديل بند دليل العمل',title);
+  return response({ok:true});
+ }
+
  if(path==='ledger'&&req.method==='GET'){if(!actor)fail('سجل الدخول باسم المستخدم وكلمة المرور',401);const r=(await db('hakim_ledger?id=eq.1'))[0];const s=r.payload;return response({state:{...s,owner:undefined,orders:s.orders||[],users:[],audit:actor.role==='admin'?s.audit:[]},revision:r.revision,role:actor.role,user:actor.name,username:actor.username})}
  if(req.method!=='POST')fail('الصفحة غير موجودة',404);if(Number(req.headers.get('content-length')||0)>10*1024*1024)fail('الملف أكبر من الحد المسموح');const b=await req.json();
  if(path==='auth'){
